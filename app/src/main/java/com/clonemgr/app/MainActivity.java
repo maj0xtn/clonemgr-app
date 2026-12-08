@@ -6,7 +6,10 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -56,7 +59,19 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new Bridge(), "ksu");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.w("CloneMgr", m.message() + " @" + m.sourceId() + ":" + m.lineNumber());
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                Log.w("CloneMgr", "HTTP " + e.getStatusCode() + " " + r.getUrl());
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !HOST.equals(r.getUrl().getHost());
@@ -140,7 +155,9 @@ public class MainActivity extends Activity {
 
     /* ---------- WebUI files and icons ---------- */
     static WebResourceResponse reply(int code, String mime, byte[] data) {
-        return new WebResourceResponse(mime, null, code, code == 200 ? "OK" : "Error",
+        String enc = (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("svg"))
+            ? "utf-8" : null;
+        return new WebResourceResponse(mime, enc, code, code == 200 ? "OK" : "Error",
             new java.util.HashMap<String, String>(), new ByteArrayInputStream(data));
     }
 
@@ -149,9 +166,9 @@ public class MainActivity extends Activity {
     }
 
     static String mime(String p) {
-        if (p.endsWith(".html")) return "text/html; charset=utf-8";
-        if (p.endsWith(".css")) return "text/css; charset=utf-8";
-        if (p.endsWith(".js")) return "text/javascript; charset=utf-8";
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".js")) return "text/javascript";
         if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
